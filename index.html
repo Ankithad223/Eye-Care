@@ -1,0 +1,237 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eye Disease Detection</title>
+
+    <!-- TensorFlow.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+
+    <!-- Teachable Machine -->
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef4ff;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 550px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.12);
+        }
+
+        h1 {
+            color: #174a85;
+        }
+
+        input {
+            margin: 20px;
+            padding: 10px;
+            max-width: 100%;
+        }
+
+        img {
+            display: none;
+            width: 250px;
+            max-height: 250px;
+            object-fit: contain;
+            margin: 15px auto;
+            border-radius: 10px;
+        }
+
+        button {
+            background: #1769aa;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        #result {
+            margin-top: 25px;
+            text-align: left;
+        }
+
+        .prediction {
+            background: #e8f1ff;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 8px;
+        }
+
+        #status {
+            color: #555;
+            margin: 15px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Eye Disease Detection</h1>
+    <p>Upload an eye image to identify its predicted condition.</p>
+
+    <p id="status">Loading AI model...</p>
+
+    <input type="file"
+           id="imageUpload"
+           accept="image/*"
+           disabled>
+
+    <img id="preview" alt="Uploaded eye image">
+
+    <br>
+
+    <button id="predictButton" onclick="predictImage()" disabled>
+        Predict Eye Condition
+    </button>
+
+    <div id="result"></div>
+
+</div>
+
+<script>
+
+    // Your Teachable Machine model URL
+    const MODEL_URL =
+        "https://teachablemachine.withgoogle.com/models/zA3iCedgu/";
+
+    let model;
+    let imageReady = false;
+
+    const upload = document.getElementById("imageUpload");
+    const preview = document.getElementById("preview");
+    const button = document.getElementById("predictButton");
+    const statusText = document.getElementById("status");
+    const result = document.getElementById("result");
+
+    // Load the AI model
+    async function loadModel() {
+        try {
+            model = await tmImage.load(
+                MODEL_URL + "model.json",
+                MODEL_URL + "metadata.json"
+            );
+
+            statusText.innerText = "AI Model Loaded Successfully!";
+            upload.disabled = false;
+
+        } catch (error) {
+            console.error(error);
+            statusText.innerText =
+                "Model loading failed. Check your internet connection and model URL.";
+        }
+    }
+
+    // Upload and preview image
+    upload.addEventListener("change", function(event) {
+
+        const file = event.target.files[0];
+
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            alert("Please upload a valid image.");
+            return;
+        }
+
+        const imageURL = URL.createObjectURL(file);
+
+        preview.onload = function() {
+            imageReady = true;
+            preview.style.display = "block";
+            button.disabled = false;
+            result.innerHTML = "";
+            statusText.innerText = "Image uploaded successfully!";
+        };
+
+        preview.onerror = function() {
+            imageReady = false;
+            statusText.innerText = "Unable to load this image.";
+        };
+
+        preview.src = imageURL;
+    });
+
+    // Predict eye condition
+    async function predictImage() {
+
+        if (!model || !imageReady) {
+            alert("Please upload an eye image first.");
+            return;
+        }
+
+        button.disabled = true;
+        result.innerHTML = "<h3>Analyzing image...</h3>";
+
+        try {
+
+            const predictions = await model.predict(preview);
+
+            predictions.sort((a, b) =>
+                b.probability - a.probability
+            );
+
+            const best = predictions[0];
+
+            let output = `
+                <h2>Prediction Result</h2>
+                <div class="prediction">
+                    <h3>${best.className}</h3>
+                    <h3>${(best.probability * 100).toFixed(2)}%</h3>
+                    <p>Highest predicted class</p>
+                </div>
+                <h3>All Class Probabilities</h3>
+            `;
+
+            predictions.forEach(prediction => {
+
+                const percentage =
+                    (prediction.probability * 100).toFixed(2);
+
+                output += `
+                    <div class="prediction">
+                        <strong>${prediction.className}</strong>
+                        <p>${percentage}%</p>
+                    </div>
+                `;
+            });
+
+            result.innerHTML = output;
+
+        } catch (error) {
+
+            console.error(error);
+            result.innerHTML =
+                "<p>Prediction failed. Please try another image.</p>";
+
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    // Start model loading
+    loadModel();
+
+</script>
+
+</body>
+</html>
